@@ -211,9 +211,12 @@ export class ThreeShaderRenderer implements ShaderRenderer {
     this.earthMesh.geometry.dispose();
     this.earthMesh.geometry = new THREE.SphereGeometry(1.18, widthSegments, heightSegments);
     const loader = new THREE.TextureLoader();
-    const textureWidths: Record<Exclude<QualityMode, 'auto'>, number> = { hd: 1280, fullhd: 1920, '2k': 2560, '4k': 3840, '8k': 7680 };
+    const textureWidths: Record<Exclude<QualityMode, 'auto'>, number> = { hd: 1280, fullhd: 1920, '2k': 2560, '4k': 3840, '8k': 8192 };
+    const textureUrl = quality === '8k'
+      ? 'https://upload.wikimedia.org/wikipedia/commons/6/6b/Land_ocean_ice_cloud_hires.jpg'
+      : `https://upload.wikimedia.org/wikipedia/commons/thumb/6/6b/Land_ocean_ice_cloud_hires.jpg/${textureWidths[quality]}px-Land_ocean_ice_cloud_hires.jpg`;
     loader.setCrossOrigin('anonymous');
-    loader.load(`https://upload.wikimedia.org/wikipedia/commons/thumb/6/6b/Land_ocean_ice_cloud_hires.jpg/${textureWidths[quality]}px-Land_ocean_ice_cloud_hires.jpg`, (texture) => {
+    loader.load(textureUrl, (texture) => {
       texture.colorSpace = THREE.SRGBColorSpace;
       texture.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
       this.earthTexture?.dispose();

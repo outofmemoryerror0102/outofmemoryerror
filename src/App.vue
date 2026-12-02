@@ -7,8 +7,8 @@ import { loadShaderMath } from './shader/wasm';
 import { detectLocale, getText, localizeTierName } from './i18n';
 
 const canvasRef = ref<HTMLCanvasElement | null>(null);
-const quality = ref<QualityMode>('auto');
-const frameMode = ref<FrameMode>('screen');
+const quality = ref<QualityMode>('8k');
+const frameMode = ref<FrameMode>('8k');
 const paused = ref(false);
 const locale = detectLocale();
 const text = getText(locale);
