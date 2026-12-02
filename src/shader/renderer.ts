@@ -30,7 +30,7 @@ export class ThreeShaderRenderer implements ShaderRenderer {
   private lastPointerY = 0;
   private readonly backgroundGeometry: THREE.PlaneGeometry;
   private readonly backgroundMaterial: THREE.RawShaderMaterial;
-  private readonly disposables: Array<THREE.BufferGeometry | THREE.Material> = [];
+  private readonly disposables: Array<THREE.BufferGeometry | THREE.Material | THREE.Texture> = [];
   private readonly maxViewport: Int32Array;
   private readonly maxTier: number;
   private mode: QualityMode = 'auto';
@@ -183,10 +183,23 @@ export class ThreeShaderRenderer implements ShaderRenderer {
       starPositions[index * 3 + 2] = radius * Math.sin(phi) * Math.sin(theta);
     }
     starGeometry.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
-    const starMaterial = new THREE.PointsMaterial({ color: 0xe0f2fe, size: 0.035, transparent: true, opacity: 0.85 });
+    const starCanvas = document.createElement('canvas');
+    starCanvas.width = 64;
+    starCanvas.height = 64;
+    const starContext = starCanvas.getContext('2d');
+    if (starContext) {
+      const gradient = starContext.createRadialGradient(32, 32, 0, 32, 32, 32);
+      gradient.addColorStop(0, 'rgba(255,255,255,1)');
+      gradient.addColorStop(0.35, 'rgba(224,242,254,0.9)');
+      gradient.addColorStop(1, 'rgba(224,242,254,0)');
+      starContext.fillStyle = gradient;
+      starContext.fillRect(0, 0, 64, 64);
+    }
+    const starTexture = new THREE.CanvasTexture(starCanvas);
+    const starMaterial = new THREE.PointsMaterial({ color: 0xe0f2fe, size: 0.055, map: starTexture, transparent: true, opacity: 0.85, depthWrite: false });
     const stars = new THREE.Points(starGeometry, starMaterial);
     this.objectScene.add(stars);
-    this.disposables.push(starGeometry, starMaterial);
+    this.disposables.push(starGeometry, starMaterial, starTexture);
     this.applyObjectQuality();
   }
 
