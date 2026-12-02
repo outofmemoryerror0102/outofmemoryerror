@@ -1,0 +1,26 @@
+{
+  "name": "webgl-shader",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "predev": "npm run build:wasm",
+    "build:wasm": "node scripts/build-wasm.mjs",
+    "build": "npm run build:wasm && vue-tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "vue-tsc --noEmit"
+  },
+  "dependencies": {
+    "vue": "^3.5.0",
+    "three": "^0.182.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^6.0.0",
+    "typescript": "^5.9.0",
+    "vite": "^7.2.0",
+    "vue-tsc": "^3.1.0",
+    "wabt": "^1.0.36",
+    "@types/three": "^0.182.0"
+  }
+}
