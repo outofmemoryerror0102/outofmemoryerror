@@ -157,5 +157,6 @@ button {
   font-size: 12px;
   letter-spacing: 0.02em;
   text-shadow: 0 1px 8px rgba(0, 0, 0, 0.75);
-  pointer-events: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
