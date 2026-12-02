@@ -13,7 +13,7 @@ const paused = ref(false);
 const locale = detectLocale();
 const text = getText(locale);
 const statsText = ref(text.starting);
-const panelOpen = ref(true);
+const panelOpen = ref(false);
 const deviceInfo = ref<Array<{ label: string; value: string }>>([]);
 let renderer: ShaderRenderer | null = null;
 
