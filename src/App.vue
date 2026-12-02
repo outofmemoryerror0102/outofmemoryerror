@@ -88,6 +88,7 @@ onBeforeUnmount(() => {
 <template>
   <main class="stage">
     <canvas ref="canvasRef" id="scene" aria-label="WebGL shader animation"></canvas>
+    <a class="source-credit" href="https://commons.wikimedia.org/wiki/File:Land_ocean_ice_cloud_hires.jpg" target="_blank" rel="noopener noreferrer">Earth texture: NASA Blue Marble</a>
     <button v-if="!panelOpen" class="open-panel" type="button" @click="panelOpen = true">webgl-shader</button>
     <section v-if="panelOpen" class="panel" :aria-label="text.controls">
       <div class="panel-header">
