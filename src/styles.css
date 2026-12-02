@@ -147,3 +147,15 @@ button {
   line-height: 1.45;
   overflow-wrap: anywhere;
 }
+
+.source-credit {
+  position: fixed;
+  left: 14px;
+  bottom: 12px;
+  margin: 0;
+  color: rgba(226, 232, 240, 0.78);
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.75);
+  pointer-events: none;
+}
