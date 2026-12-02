@@ -14,9 +14,14 @@ export class ThreeShaderRenderer implements ShaderRenderer {
   private readonly objectCamera: THREE.PerspectiveCamera;
   private readonly objectGroup: THREE.Group;
   private readonly orbitGroup: THREE.Group;
-  private knotMesh: THREE.Mesh | null = null;
-  private coreMesh: THREE.Mesh | null = null;
-  private ringMesh: THREE.Mesh | null = null;
+  private earthMesh: THREE.Mesh | null = null;
+  private atmosphereMesh: THREE.Mesh | null = null;
+  private earthMaterial: THREE.MeshStandardMaterial | null = null;
+  private earthTexture: THREE.Texture | null = null;
+  private objectQuality: Exclude<QualityMode, 'auto'> = 'fullhd';
+  private cameraDistance = 4.6;
+  private pointers = new Map<number, { x: number; y: number }>();
+  private pinchDistance = 0;
   private angle = 0;
   private manualX = 0;
   private manualY = 0;
@@ -86,9 +91,9 @@ export class ThreeShaderRenderer implements ShaderRenderer {
 
     this.objectScene = new THREE.Scene();
     this.objectCamera = new THREE.PerspectiveCamera(42, 1, 0.1, 100);
-    this.objectCamera.position.set(0, 0.15, 6.6);
+    this.objectCamera.position.set(0, 0.15, this.cameraDistance);
     this.objectGroup = new THREE.Group();
-    this.objectGroup.scale.setScalar(0.82);
+    this.objectGroup.scale.setScalar(1);
     this.orbitGroup = new THREE.Group();
     this.objectScene.add(this.objectGroup);
     this.objectGroup.add(this.orbitGroup);
@@ -98,6 +103,7 @@ export class ThreeShaderRenderer implements ShaderRenderer {
     this.canvas.addEventListener('pointermove', this.onPointerMove);
     this.canvas.addEventListener('pointerup', this.onPointerUp);
     this.canvas.addEventListener('pointercancel', this.onPointerUp);
+    this.canvas.addEventListener('wheel', this.onWheel, { passive: false });
   }
 
   start(): void {
@@ -114,6 +120,7 @@ export class ThreeShaderRenderer implements ShaderRenderer {
     this.canvas.removeEventListener('pointermove', this.onPointerMove);
     this.canvas.removeEventListener('pointerup', this.onPointerUp);
     this.canvas.removeEventListener('pointercancel', this.onPointerUp);
+    this.canvas.removeEventListener('wheel', this.onWheel);
     this.backgroundGeometry.dispose();
     this.backgroundMaterial.dispose();
     for (const disposable of this.disposables) disposable.dispose();
@@ -122,6 +129,7 @@ export class ThreeShaderRenderer implements ShaderRenderer {
 
   setMode(mode: QualityMode): void {
     this.mode = mode;
+    this.applyObjectQuality();
   }
 
   setPaused(paused: boolean): void {
@@ -138,105 +146,102 @@ export class ThreeShaderRenderer implements ShaderRenderer {
   }
 
   private addObjects(): void {
-    const knotGeometry = new THREE.TorusKnotGeometry(0.82, 0.27, 128, 18);
-    this.addVertexColors(knotGeometry);
-    const knotMaterial = new THREE.MeshStandardMaterial({
+    this.earthMaterial = new THREE.MeshStandardMaterial({
       color: 0xffffff,
-      vertexColors: true,
-      metalness: 0.28,
-      roughness: 0.22,
-      emissive: 0x111827,
-      emissiveIntensity: 0.35,
+      metalness: 0,
+      roughness: 0.82,
     });
-    const knot = new THREE.Mesh(knotGeometry, knotMaterial);
-    this.knotMesh = knot;
-    this.objectGroup.add(knot);
-    this.disposables.push(knotGeometry, knotMaterial);
+    this.disposables.push(this.earthMaterial);
+    this.earthMesh = new THREE.Mesh(new THREE.SphereGeometry(1.18, 96, 64), this.earthMaterial);
+    this.objectGroup.add(this.earthMesh);
 
-    const coreGeometry = new THREE.IcosahedronGeometry(0.52, 2);
-    const coreMaterial = new THREE.MeshBasicMaterial({
-      color: 0xe879f9,
-      wireframe: true,
+    const atmosphereGeometry = new THREE.SphereGeometry(1.24, 64, 48);
+    const atmosphereMaterial = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
       transparent: true,
-      opacity: 0.72,
+      opacity: 0.16,
+      side: THREE.BackSide,
+      depthWrite: false,
     });
-    const core = new THREE.Mesh(coreGeometry, coreMaterial);
-    this.coreMesh = core;
-    this.objectGroup.add(core);
-    this.disposables.push(coreGeometry, coreMaterial);
+    this.atmosphereMesh = new THREE.Mesh(atmosphereGeometry, atmosphereMaterial);
+    this.objectGroup.add(this.atmosphereMesh);
+    this.disposables.push(atmosphereGeometry, atmosphereMaterial);
 
-    const ringGeometry = new THREE.TorusGeometry(1.55, 0.025, 10, 128);
-    const ringMaterial = new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.85 });
-    const ring = new THREE.Mesh(ringGeometry, ringMaterial);
-    this.ringMesh = ring;
-    ring.rotation.x = Math.PI * 0.42;
-    this.objectGroup.add(ring);
-    this.disposables.push(ringGeometry, ringMaterial);
-
-    const orbGeometry = new THREE.SphereGeometry(0.09, 16, 12);
-    this.disposables.push(orbGeometry);
-    for (let index = 0; index < 10; index++) {
-      const color = new THREE.Color().setHSL(index / 10, 0.92, 0.62);
-      const orbMaterial = new THREE.MeshStandardMaterial({
-        color,
-        metalness: 0.15,
-        roughness: 0.2,
-        emissive: color,
-        emissiveIntensity: 0.55,
-      });
-      this.disposables.push(orbMaterial);
-      const orb = new THREE.Mesh(orbGeometry, orbMaterial);
-      const angle = (index / 10) * Math.PI * 2;
-      orb.position.set(Math.cos(angle) * 1.85, Math.sin(angle) * 0.55, Math.sin(angle) * 0.45);
-      this.orbitGroup.add(orb);
+    const starGeometry = new THREE.BufferGeometry();
+    const starPositions = new Float32Array(360 * 3);
+    for (let index = 0; index < 360; index++) {
+      const radius = 7 + Math.random() * 5;
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.acos(2 * Math.random() - 1);
+      starPositions[index * 3] = radius * Math.sin(phi) * Math.cos(theta);
+      starPositions[index * 3 + 1] = radius * Math.cos(phi);
+      starPositions[index * 3 + 2] = radius * Math.sin(phi) * Math.sin(theta);
     }
-
-    const tetraGeometry = new THREE.TetrahedronGeometry(0.16);
-    this.disposables.push(tetraGeometry);
-    for (let index = 0; index < 6; index++) {
-      const color = new THREE.Color().setHSL((index / 6 + 0.08) % 1, 0.95, 0.6);
-      const tetraMaterial = new THREE.MeshStandardMaterial({
-        color,
-        metalness: 0.2,
-        roughness: 0.28,
-        emissive: color,
-        emissiveIntensity: 0.35,
-      });
-      this.disposables.push(tetraMaterial);
-      const tetra = new THREE.Mesh(tetraGeometry, tetraMaterial);
-      const angle = (index / 6) * Math.PI * 2;
-      tetra.position.set(Math.cos(angle) * 1.35, Math.sin(angle) * 1.05, Math.cos(angle) * 0.35);
-      tetra.rotation.set(angle, angle * 0.7, angle * 0.3);
-      this.orbitGroup.add(tetra);
-    }
+    starGeometry.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+    const starMaterial = new THREE.PointsMaterial({ color: 0xe0f2fe, size: 0.035, transparent: true, opacity: 0.85 });
+    const stars = new THREE.Points(starGeometry, starMaterial);
+    this.objectScene.add(stars);
+    this.disposables.push(starGeometry, starMaterial);
+    this.applyObjectQuality();
   }
 
+  private objectQualityForMode(): Exclude<QualityMode, 'auto'> {
+    if (this.mode !== 'auto') return this.mode;
+    const autoQualities: Array<Exclude<QualityMode, 'auto'>> = ['hd', 'fullhd', '2k', '4k'];
+    return autoQualities[Math.min(this.autoTier, autoQualities.length - 1)];
+  }
 
-  private addVertexColors(geometry: THREE.BufferGeometry): void {
-    const position = geometry.getAttribute('position');
-    const colors = new Float32Array(position.count * 3);
-    const color = new THREE.Color();
-    for (let index = 0; index < position.count; index++) {
-      const x = position.getX(index);
-      const y = position.getY(index);
-      const z = position.getZ(index);
-      const hue = (Math.atan2(y, x) / (Math.PI * 2) + 0.5 + z * 0.08 + 1) % 1;
-      color.setHSL(hue, 0.92, 0.58);
-      colors[index * 3] = color.r;
-      colors[index * 3 + 1] = color.g;
-      colors[index * 3 + 2] = color.b;
-    }
-    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  private applyObjectQuality(): void {
+    const quality = this.objectQualityForMode();
+    if (!this.earthMesh || !this.earthMaterial || quality === this.objectQuality && this.earthTexture) return;
+    this.objectQuality = quality;
+    const segments: Record<Exclude<QualityMode, 'auto'>, [number, number]> = {
+      hd: [64, 48],
+      fullhd: [96, 64],
+      '2k': [128, 96],
+      '4k': [192, 128],
+      '8k': [256, 192],
+    };
+    const [widthSegments, heightSegments] = segments[quality];
+    this.earthMesh.geometry.dispose();
+    this.earthMesh.geometry = new THREE.SphereGeometry(1.18, widthSegments, heightSegments);
+    const loader = new THREE.TextureLoader();
+    const textureWidths: Record<Exclude<QualityMode, 'auto'>, number> = { hd: 1280, fullhd: 1920, '2k': 2560, '4k': 3840, '8k': 7680 };
+    loader.setCrossOrigin('anonymous');
+    loader.load(`https://upload.wikimedia.org/wikipedia/commons/thumb/6/6b/Land_ocean_ice_cloud_hires.jpg/${textureWidths[quality]}px-Land_ocean_ice_cloud_hires.jpg`, (texture) => {
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
+      this.earthTexture?.dispose();
+      this.earthTexture = texture;
+      if (this.earthMaterial) {
+        this.earthMaterial.map = texture;
+        this.earthMaterial.needsUpdate = true;
+      }
+    });
   }
 
   private onPointerDown = (event: PointerEvent): void => {
-    this.dragging = true;
+    this.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    this.dragging = this.pointers.size === 1;
     this.lastPointerX = event.clientX;
     this.lastPointerY = event.clientY;
+    if (this.pointers.size === 2) {
+      const [first, second] = [...this.pointers.values()];
+      this.pinchDistance = Math.hypot(first.x - second.x, first.y - second.y);
+    }
     this.canvas.setPointerCapture(event.pointerId);
   };
 
   private onPointerMove = (event: PointerEvent): void => {
+    if (!this.pointers.has(event.pointerId)) return;
+    this.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (this.pointers.size === 2) {
+      const [first, second] = [...this.pointers.values()];
+      const distance = Math.hypot(first.x - second.x, first.y - second.y);
+      if (this.pinchDistance > 0) this.cameraDistance = Math.min(9, Math.max(2.1, this.cameraDistance * (this.pinchDistance / distance)));
+      this.pinchDistance = distance;
+      return;
+    }
     if (!this.dragging) return;
     const dx = event.clientX - this.lastPointerX;
     const dy = event.clientY - this.lastPointerY;
@@ -247,8 +252,15 @@ export class ThreeShaderRenderer implements ShaderRenderer {
   };
 
   private onPointerUp = (event: PointerEvent): void => {
-    this.dragging = false;
+    this.pointers.delete(event.pointerId);
+    this.dragging = this.pointers.size === 1;
+    this.pinchDistance = 0;
     if (this.canvas.hasPointerCapture(event.pointerId)) this.canvas.releasePointerCapture(event.pointerId);
+  };
+
+  private onWheel = (event: WheelEvent): void => {
+    event.preventDefault();
+    this.cameraDistance = Math.min(9, Math.max(2.1, this.cameraDistance + event.deltaY * 0.004));
   };
 
   private currentTier(): number {
@@ -261,7 +273,9 @@ export class ThreeShaderRenderer implements ShaderRenderer {
     const aspect = Math.max(rect.width, 1) / Math.max(rect.height, 1);
     const dpr = Math.min(window.devicePixelRatio || 1, tier.dprCap);
     const cssLongEdge = Math.max(rect.width, rect.height) * dpr;
-    const longEdge = Math.min(tier.longEdge, Math.max(640, cssLongEdge));
+    const objectLongEdges: Record<Exclude<QualityMode, 'auto'>, number> = { hd: 1280, fullhd: 1920, '2k': 2560, '4k': 3840, '8k': 7680 };
+    const targetLongEdge = this.mode === 'auto' ? tier.longEdge : objectLongEdges[this.objectQualityForMode()];
+    const longEdge = Math.min(targetLongEdge, Math.max(640, cssLongEdge));
     let width = aspect >= 1 ? longEdge : Math.round(longEdge * aspect);
     let height = aspect >= 1 ? Math.round(longEdge / aspect) : longEdge;
     width = Math.min(Math.round(width), this.maxViewport[0]);
@@ -299,17 +313,12 @@ export class ThreeShaderRenderer implements ShaderRenderer {
     this.backgroundMaterial.uniforms.u_speed.value = speed;
 
     this.angle += (Math.min(delta, 50) / 1000) * speed;
-    this.objectGroup.rotation.x = this.angle * 0.55 + this.manualX;
-    this.objectGroup.rotation.y = this.angle * 0.85 + this.manualY;
-    this.objectGroup.position.y = Math.sin(seconds * 0.9 * speed) * 0.08;
-    if (this.knotMesh) this.knotMesh.rotation.z = this.angle * 0.35;
-    if (this.coreMesh) {
-      this.coreMesh.rotation.x = -this.angle * 0.9;
-      this.coreMesh.rotation.y = this.angle * 1.15;
-    }
-    if (this.ringMesh) this.ringMesh.rotation.z = this.angle * 0.5;
-    this.orbitGroup.rotation.y = this.angle * 0.9;
-    this.orbitGroup.rotation.z = this.angle * 0.3;
+    this.objectGroup.rotation.x = this.manualX;
+    this.objectGroup.rotation.y = 0;
+    this.objectGroup.position.y = Math.sin(seconds * 0.6 * speed) * 0.04;
+    if (this.earthMesh) this.earthMesh.rotation.y = this.angle * 0.28 + this.manualY;
+    if (this.atmosphereMesh) this.atmosphereMesh.rotation.y = this.angle * 0.28 + this.manualY;
+    this.objectCamera.position.z = this.cameraDistance;
 
     this.renderer.clear();
     this.renderer.render(this.backgroundScene, this.backgroundCamera);

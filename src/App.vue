@@ -95,9 +95,11 @@ onBeforeUnmount(() => {
         <span>{{ text.quality }}</span>
         <select v-model="quality">
           <option value="auto">{{ text.auto }}</option>
-          <option value="low">{{ text.low }}</option>
-          <option value="medium">{{ text.medium }}</option>
-          <option value="high">{{ text.high }}</option>
+          <option value="hd">HD</option>
+          <option value="fullhd">Full HD</option>
+          <option value="2k">2K</option>
+          <option value="4k">4K</option>
+          <option value="8k">8K</option>
         </select>
       </label>
       <button type="button" @click="paused = !paused">{{ paused ? text.resume : text.pause }}</button>

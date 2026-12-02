@@ -12,9 +12,10 @@ export function clampTier(tier: number, maxTier: number): number {
 }
 
 export function tierForMode(mode: QualityMode, autoTier: number, maxTier: number): number {
-  if (mode === 'low') return 0;
-  if (mode === 'medium') return Math.min(1, maxTier);
-  if (mode === 'high') return Math.min(2, maxTier);
+  if (mode === 'hd') return 0;
+  if (mode === 'fullhd') return Math.min(1, maxTier);
+  if (mode === '2k') return Math.min(2, maxTier);
+  if (mode === '4k' || mode === '8k') return Math.min(3, maxTier);
   return clampTier(autoTier, maxTier);
 }
 

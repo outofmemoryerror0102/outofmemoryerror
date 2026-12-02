@@ -1,4 +1,4 @@
-export type QualityMode = 'auto' | 'low' | 'medium' | 'high';
+export type QualityMode = 'auto' | 'hd' | 'fullhd' | '2k' | '4k' | '8k';
 
 export interface QualityTier {
   name: string;
