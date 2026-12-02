@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { initialTier, maxTierForViewport, qualityTiers, reducedMotion, tierForMode } from './quality';
 import { fragmentShader, vertexShader } from './shaders';
-import type { QualityMode, RendererStats, ShaderMath, ShaderRenderer } from './types';
+import type { FrameMode, QualityMode, RendererStats, ShaderMath, ShaderRenderer } from './types';
 
 export class ThreeShaderRenderer implements ShaderRenderer {
   private readonly canvas: HTMLCanvasElement;
@@ -34,6 +34,7 @@ export class ThreeShaderRenderer implements ShaderRenderer {
   private readonly maxViewport: Int32Array;
   private readonly maxTier: number;
   private mode: QualityMode = 'auto';
+  private frameMode: FrameMode = 'screen';
   private autoTier: number;
   private paused = false;
   private running = false;
@@ -130,6 +131,10 @@ export class ThreeShaderRenderer implements ShaderRenderer {
   setMode(mode: QualityMode): void {
     this.mode = mode;
     this.applyObjectQuality();
+  }
+
+  setFrameMode(mode: FrameMode): void {
+    this.frameMode = mode;
   }
 
   setPaused(paused: boolean): void {
@@ -273,9 +278,8 @@ export class ThreeShaderRenderer implements ShaderRenderer {
     const aspect = Math.max(rect.width, 1) / Math.max(rect.height, 1);
     const dpr = Math.min(window.devicePixelRatio || 1, tier.dprCap);
     const cssLongEdge = Math.max(rect.width, rect.height) * dpr;
-    const objectLongEdges: Record<Exclude<QualityMode, 'auto'>, number> = { hd: 1280, fullhd: 1920, '2k': 2560, '4k': 3840, '8k': 7680 };
-    const targetLongEdge = this.mode === 'auto' ? tier.longEdge : objectLongEdges[this.objectQualityForMode()];
-    const longEdge = Math.min(targetLongEdge, Math.max(640, cssLongEdge));
+    const frameLongEdges: Record<Exclude<FrameMode, 'screen'>, number> = { hd: 1280, fullhd: 1920, '2k': 2560, '4k': 3840, '8k': 7680 };
+    const longEdge = this.frameMode === 'screen' ? Math.min(tier.longEdge, Math.max(640, cssLongEdge)) : frameLongEdges[this.frameMode];
     let width = aspect >= 1 ? longEdge : Math.round(longEdge * aspect);
     let height = aspect >= 1 ? Math.round(longEdge / aspect) : longEdge;
     width = Math.min(Math.round(width), this.maxViewport[0]);

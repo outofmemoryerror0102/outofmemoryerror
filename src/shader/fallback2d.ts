@@ -1,5 +1,5 @@
 import { initialTier, qualityTiers, reducedMotion, tierForMode } from './quality';
-import type { QualityMode, RendererStats, ShaderMath, ShaderRenderer } from './types';
+import type { FrameMode, QualityMode, RendererStats, ShaderMath, ShaderRenderer } from './types';
 
 interface Particle {
   x: number;
@@ -55,6 +55,8 @@ export class CanvasFallbackRenderer implements ShaderRenderer {
     this.running = false;
     cancelAnimationFrame(this.frameId);
   }
+
+  setFrameMode(_mode: FrameMode): void {}
 
   setMode(mode: QualityMode): void {
     this.mode = mode;

@@ -2,12 +2,13 @@
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { CanvasFallbackRenderer } from './shader/fallback2d';
 import { ThreeShaderRenderer } from './shader/renderer';
-import type { QualityMode, RendererStats, ShaderRenderer } from './shader/types';
+import type { FrameMode, QualityMode, RendererStats, ShaderRenderer } from './shader/types';
 import { loadShaderMath } from './shader/wasm';
 import { detectLocale, getText, localizeTierName } from './i18n';
 
 const canvasRef = ref<HTMLCanvasElement | null>(null);
 const quality = ref<QualityMode>('auto');
+const frameMode = ref<FrameMode>('screen');
 const paused = ref(false);
 const locale = detectLocale();
 const text = getText(locale);
@@ -63,11 +64,16 @@ onMounted(async () => {
     renderer = new CanvasFallbackRenderer(canvasRef.value, math, onStats);
   }
   renderer.setMode(quality.value);
+  renderer.setFrameMode(frameMode.value);
   renderer.start();
 });
 
 watch(quality, (mode) => {
   renderer?.setMode(mode);
+});
+
+watch(frameMode, (mode) => {
+  renderer?.setFrameMode(mode);
 });
 
 watch(paused, (value) => {
@@ -95,6 +101,17 @@ onBeforeUnmount(() => {
         <span>{{ text.quality }}</span>
         <select v-model="quality">
           <option value="auto">{{ text.auto }}</option>
+          <option value="hd">HD</option>
+          <option value="fullhd">Full HD</option>
+          <option value="2k">2K</option>
+          <option value="4k">4K</option>
+          <option value="8k">8K</option>
+        </select>
+      </label>
+      <label class="field">
+        <span>{{ text.frameQuality }}</span>
+        <select v-model="frameMode">
+          <option value="screen">{{ text.byScreen }}</option>
           <option value="hd">HD</option>
           <option value="fullhd">Full HD</option>
           <option value="2k">2K</option>
