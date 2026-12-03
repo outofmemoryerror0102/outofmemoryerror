@@ -298,9 +298,27 @@ export class ThreeShaderRenderer implements ShaderRenderer {
     const longEdge = this.frameMode === 'screen' ? Math.min(tier.longEdge, Math.max(640, cssLongEdge)) : frameLongEdges[this.frameMode];
     let width = aspect >= 1 ? longEdge : Math.round(longEdge * aspect);
     let height = aspect >= 1 ? Math.round(longEdge / aspect) : longEdge;
-    width = Math.min(Math.round(width), this.maxViewport[0]);
-    height = Math.min(Math.round(height), this.maxViewport[1]);
+    const viewportScale = Math.min(1, this.maxViewport[0] / Math.max(width, 1), this.maxViewport[1] / Math.max(height, 1));
+    width = Math.max(1, Math.floor(width * viewportScale));
+    height = Math.max(1, Math.floor(height * viewportScale));
     this.renderer.setSize(width, height, false);
+
+    // Some Android browsers clamp one drawing-buffer dimension below the requested
+    // size. Rescale proportionally from the actual canvas size so the buffer keeps
+    // the CSS aspect ratio instead of stretching the scene.
+    const actualWidth = this.canvas.width;
+    const actualHeight = this.canvas.height;
+    if (actualWidth > 0 && actualHeight > 0 && (actualWidth !== width || actualHeight !== height)) {
+      const clampScale = Math.min(actualWidth / width, actualHeight / height);
+      if (clampScale < 1) {
+        width = Math.max(1, Math.floor(width * clampScale));
+        height = Math.max(1, Math.floor(height * clampScale));
+        this.renderer.setSize(width, height, false);
+      }
+    }
+
+    width = this.canvas.width || width;
+    height = this.canvas.height || height;
     this.backgroundMaterial.uniforms.u_resolution.value.set(width, height);
     this.objectCamera.aspect = width / Math.max(height, 1);
     this.objectCamera.updateProjectionMatrix();
