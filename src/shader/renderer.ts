@@ -8,6 +8,7 @@ export class ThreeShaderRenderer implements ShaderRenderer {
   private readonly math: ShaderMath;
   private readonly onStats: (stats: RendererStats) => void;
   private readonly renderer: THREE.WebGLRenderer;
+  private readonly context: WebGL2RenderingContext;
   private readonly backgroundScene: THREE.Scene;
   private readonly backgroundCamera: THREE.OrthographicCamera;
   private readonly objectScene: THREE.Scene;
@@ -54,6 +55,7 @@ export class ThreeShaderRenderer implements ShaderRenderer {
       preserveDrawingBuffer: false,
     }) as WebGL2RenderingContext | null;
     if (!context) throw new Error('WebGL 2.0 không khả dụng.');
+    this.context = context;
 
     this.maxViewport = context.getParameter(context.MAX_VIEWPORT_DIMS) as Int32Array;
     const maxTexture = context.getParameter(context.MAX_TEXTURE_SIZE) as number;
@@ -303,22 +305,22 @@ export class ThreeShaderRenderer implements ShaderRenderer {
     height = Math.max(1, Math.floor(height * viewportScale));
     this.renderer.setSize(width, height, false);
 
-    // Some Android browsers clamp one drawing-buffer dimension below the requested
-    // size. Rescale proportionally from the actual canvas size so the buffer keeps
-    // the CSS aspect ratio instead of stretching the scene.
-    const actualWidth = this.canvas.width;
-    const actualHeight = this.canvas.height;
-    if (actualWidth > 0 && actualHeight > 0 && (actualWidth !== width || actualHeight !== height)) {
+    // Some Android browsers keep canvas.width at the requested value while the
+    // WebGL drawing buffer is clamped. Read drawingBufferWidth/Height directly
+    // and rescale proportionally so the rendered buffer keeps the CSS aspect.
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const actualWidth = this.context.drawingBufferWidth;
+      const actualHeight = this.context.drawingBufferHeight;
+      if (actualWidth <= 0 || actualHeight <= 0 || actualWidth === width && actualHeight === height) break;
       const clampScale = Math.min(actualWidth / width, actualHeight / height);
-      if (clampScale < 1) {
-        width = Math.max(1, Math.floor(width * clampScale));
-        height = Math.max(1, Math.floor(height * clampScale));
-        this.renderer.setSize(width, height, false);
-      }
+      if (clampScale >= 1) break;
+      width = Math.max(1, Math.floor(width * clampScale));
+      height = Math.max(1, Math.floor(height * clampScale));
+      this.renderer.setSize(width, height, false);
     }
 
-    width = this.canvas.width || width;
-    height = this.canvas.height || height;
+    width = this.context.drawingBufferWidth || this.canvas.width || width;
+    height = this.context.drawingBufferHeight || this.canvas.height || height;
     this.backgroundMaterial.uniforms.u_resolution.value.set(width, height);
     this.objectCamera.aspect = width / Math.max(height, 1);
     this.objectCamera.updateProjectionMatrix();
@@ -367,8 +369,8 @@ export class ThreeShaderRenderer implements ShaderRenderer {
       this.lastStatsAt = now;
       this.onStats({
         renderer: 'Three.js WebGL 2.0',
-        width: this.canvas.width,
-        height: this.canvas.height,
+        width: this.context.drawingBufferWidth || this.canvas.width,
+        height: this.context.drawingBufferHeight || this.canvas.height,
         fps: delta > 0 ? 1000 / delta : 0,
         frameMs: delta,
         tierName: tier.name,
